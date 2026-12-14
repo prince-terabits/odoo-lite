@@ -6,8 +6,15 @@ export MALLOC_ARENA_MAX=2   # glibc per-thread arenas bloat threaded Python by 1
 DB="${ODOO_DB:-odoo}"
 ODOO="python /opt/odoo/odoo-bin -c /etc/odoo/odoo.conf -d $DB --db-filter=^${DB}$"
 
-# Marker is written last, so an init killed halfway (deploy timeout, OOM) is resumed next boot.
-if [ "$(psql -d "$DB" -tAc "select value from ir_config_parameter where key='odoo_lite.init_done'" 2>/dev/null)" != 1 ]; then
+# Marker is written last, so an init killed halfway (timeout, OOM) is redone on the next `init`.
+DONE=$(psql -d "$DB" -tAc "select value from ir_config_parameter where key='odoo_lite.init_done'" 2>/dev/null || true)
+if [ "$DONE" != 1 ] && [ "$1" != init ]; then
+    # Serve mode never touches the schema: a host that auto-restarts (Render) would otherwise run
+    # one install per restart, all racing on the same DB until each dies on lock_timeout.
+    echo "Database '$DB' is not initialized. Run once: docker run ... odoo-lite /start.sh init" >&2
+    exit 1
+fi
+if [ "$DONE" != 1 ]; then
     # One process per module: peak RAM is one module's install, not all of them at once.
     # --no-http: no web server/threads during install.
     $ODOO -i base --stop-after-init --no-http
