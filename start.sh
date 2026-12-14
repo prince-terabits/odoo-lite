@@ -6,7 +6,8 @@ export MALLOC_ARENA_MAX=2   # glibc per-thread arenas bloat threaded Python by 1
 DB="${ODOO_DB:-odoo}"
 ODOO="python /opt/odoo/odoo-bin -c /etc/odoo/odoo.conf -d $DB --db-filter=^${DB}$"
 
-if ! psql -d "$DB" -tAc "select 1 from ir_module_module limit 1" >/dev/null 2>&1; then
+# Marker is written last, so an init killed halfway (deploy timeout, OOM) is resumed next boot.
+if [ "$(psql -d "$DB" -tAc "select value from ir_config_parameter where key='odoo_lite.init_done'" 2>/dev/null)" != 1 ]; then
     # One process per module: peak RAM is one module's install, not all of them at once.
     # --no-http: no web server/threads during install.
     $ODOO -i base --stop-after-init --no-http
@@ -24,6 +25,8 @@ for b in ('web.assets_web', 'web.assets_web_print', 'web.assets_frontend'):
     bundle.js(); bundle.css()
 env.cr.commit()
 EOF
+    psql -d "$DB" -c "insert into ir_config_parameter (key, value) values ('odoo_lite.init_done', '1')
+                      on conflict (key) do update set value = '1'"
 fi
 [ "$1" = "init" ] && exit 0
 
