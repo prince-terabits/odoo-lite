@@ -1,0 +1,23 @@
+# Render Blueprint, free tier (512 MB, no disk, sleeps after 15 min idle).
+# Postgres: use a free external one (Neon / Supabase). Render's free Postgres is deleted after 30 days.
+services:
+  - type: web
+    name: odoo-lite
+    runtime: docker
+    plan: free
+    healthCheckPath: /web/health
+    envVars:
+      - key: ODOO_DB
+        value: odoo
+      - key: ODOO_MODULES
+        value: contacts,sale_management,account   # keep it small; each app costs RAM on every request
+      - key: PGSSLMODE
+        value: require
+      - key: PGHOST
+        sync: false            # fill in the Render dashboard
+      - key: PGPORT
+        value: "5432"
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false

@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "https://odoo-lite.onrender.com/$1" }
+  ]
+}
